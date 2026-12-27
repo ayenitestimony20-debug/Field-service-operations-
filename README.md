@@ -1,37 +1,77 @@
 # Field Service Operations
 
-A field-service workflow platform covering customer assets, work orders, technician dispatch, checklists, parts usage, SLA reporting and customer sign-off.
+A field-service management platform for customer assets, service work orders, technician dispatch, SLA visibility, checklists, parts usage and customer completion sign-off.
 
-## Engineering scope
+## What is implemented
 
-- FastAPI REST API with SQLAlchemy and Alembic migrations.
+- FastAPI REST API with OpenAPI documentation and a same-origin browser console.
 - Argon2id password hashing and short-lived signed JWT access tokens.
-- Role-based authorization for administrators, dispatchers, technicians and read-only users.
-- Technician/customer object scoping, skill matching, dispatch conflict checks and optimistic version validation.
-- PostgreSQL row-locking for technician dispatch and inventory parts usage.
-- Audit events for operational state changes.
-- Browser operations console with plain JavaScript.
-
-## Verification status
-
-The current local source package has **18 passing SQLite workflow/authorization tests**. One PostgreSQL-only concurrent-dispatch test is deliberately skipped locally; it must pass in hosted PostgreSQL CI before the database-concurrency claim is considered verified. Python compilation, the fresh SQLite migration and dashboard JavaScript syntax checks passed locally.
-
-Docker build, hosted CI, dependency audit, CodeQL, Gitleaks and public API deployment have not yet been verified. This is not a claim of penetration testing or production readiness.
-
-## Security correction
-
-Technicians are now limited to customers with work orders assigned to them. Administrators and dispatchers can access the technician directory; technicians can see only their own profile; viewers are denied directory enumeration. Regression tests cover these access-control rules.
+- Explicit role authorization for administrators, dispatchers, technicians and read-only users.
+- Customer, asset and technician records.
+- Required-skill matching recommendations for technicians.
+- Conflict-aware dispatch with technician-row locking in PostgreSQL, overlap detection and optimistic work-order version checks.
+- Work-order lifecycle: requested → scheduled → in progress ↔ blocked → completed, with explicit resume and audited cancellation.
+- Required checklist enforcement before completion.
+- Transactional parts stock deduction with row locking and distinct usage records for repeated part consumption.
+- Customer sign-off name, completion timestamp and notes.
+- Audit events for operational mutations.
 
 ## Stack
 
-Python 3.13, FastAPI, SQLAlchemy, PostgreSQL, Alembic, PyJWT, Argon2id, pytest, JavaScript, Docker and GitHub Actions.
+Python 3.13+, FastAPI, SQLAlchemy 2, Pydantic 2, PostgreSQL, SQLite for fast local workflow tests, PyJWT, Argon2id, pytest, vanilla JavaScript, Docker and GitHub Actions.
 
-## Local verification
+## Local run
 
 ```bash
-python -m pytest -q
-python -m compileall -q app migrations tests
-node --check web/app.js
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-The PostgreSQL concurrency test requires `RUN_POSTGRES_TESTS=1` and a disposable PostgreSQL database. Do not run it against production data.
+Set a unique `JWT_SECRET` (at least 40 characters) and database URL. Example for SQLite:
+
+```powershell
+$env:JWT_SECRET = "replace-with-a-random-secret-at-least-40-characters"
+$env:DATABASE_URL = "sqlite:///./field_service.db"
+alembic upgrade head
+python -m app.bootstrap_admin --email admin@example.com --password "A-unique-password-of-14-chars"
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000` for the console and `/docs` for OpenAPI. The FastAPI app serves the static console from the same origin.
+
+## Security controls and limitations
+
+- Public self-registration is absent. Create the first administrator using the CLI bootstrap command; provision other accounts through a trusted operator process.
+- Technician account without a linked technician profile is explicitly denied. Technicians can read customer records only when those customers have work assigned to them, and can view only their own technician profile.
+- Administrators and dispatchers manage the technician directory. Viewers cannot enumerate staff profiles.
+- Work-order actions enforce technician assignment; row locks serialize mutable workflow state, and optimistic versions reject stale completion/dispatch writes.
+- PostgreSQL dispatch locks a technician row before checking schedule overlap. Parts use locks both the work order and part row before stock deduction.
+- JWT secrets must be injected through the deployment environment. Never commit .env files or production credentials.
+- The browser stores the short-lived bearer token in `sessionStorage` for this portfolio implementation. A production deployment should replace this with a reviewed HttpOnly, Secure, SameSite session design and CSRF protections as appropriate.
+- Rate limiting, MFA, password reset, technician invitations, notifications, backups, operational observability, load tests and independent penetration testing are not included.
+- Customer sign-off records the confirming customer's name and timestamp; it is not a legally verified electronic signature.
+- Parts quantity updates use a row lock, but a dedicated append-only parts stock ledger and immutable movement policy are still needed before treating stock records as financially auditable.
+
+## Verification
+
+Current local evidence (27 December 2026):
+
+- **21 SQLite workflow and authorization tests pass.**
+- **Two PostgreSQL-only concurrency tests are skipped locally.** Hosted CI enables them against PostgreSQL 18: one tests concurrent dispatch serialization; the other tests simultaneous stock consumption and asserts the stock cannot become negative.
+- Fresh SQLite migration, Python compilation and browser JavaScript syntax checks pass locally.
+- GitHub Actions, CodeQL, pip-audit, Gitleaks and Docker checks are configured. Their latest hosted runs are pending/under investigation; configuration itself is not evidence of a clean scan or passing pipeline.
+- No production API deployment, load test or independent penetration test is claimed.
+
+SQLite tests do not prove PostgreSQL locking correctness. The hosted race tests must complete successfully before those controls are described as verified.
+
+## Project documentation
+
+- `docs/ARCHITECTURE.md` — application layers, data boundaries and transaction design.
+- `docs/THREAT_MODEL.md` — STRIDE threats and mitigations.
+- `docs/SECURITY_VERIFICATION.md` — controls, tests and release gates.
+- `docs/SECURITY_REVIEW_LOG.md` — findings, remediation and regression evidence.
+- `docs/QA.md` — local and hosted verification record.
+
+A source repository is not proof of professional employment. This project is presented as portfolio engineering work, with local, hosted and deployment evidence kept distinct.
