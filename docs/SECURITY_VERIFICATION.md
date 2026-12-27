@@ -2,18 +2,18 @@
 
 This is a project-level control review, not a penetration-test report or a claim of OWASP ASVS compliance. The mapping uses OWASP ASVS 5.0.0 as a checklist reference and OWASP API Security Top 10 (2023) as an API risk taxonomy.
 
-## Controls implemented and locally exercised
+## Controls implemented and tested
 
-| Risk / control area | Implementation | Local evidence |
+| Risk / control area | Implementation | Evidence |
 |---|---|---|
-| Authentication | Argon2id password hashing; short-lived HS256 JWTs; issuer and expiry validation; database lookup on authenticated requests; inactive users rejected | Login, wrong-password, missing-token and invalid-token tests |
-| Function-level authorization (API5) | ADMIN, DISPATCHER, TECHNICIAN and VIEWER role boundaries | Viewer write-denial, checklist/block denial and audit-read denial tests |
-| Object-level authorization (API1) | Technician work-order reads and mutations are scoped to assigned technician; missing technician profile denied | Cross-technician and orphan-identity regression tests |
-| Workflow integrity | Schedule overlap checks, technician-row dispatch lock, work-order row locks for lifecycle and parts transitions, checklist completion requirement, explicit resume and expected-version checks | Dispatch conflict, stale-write, checklist and cancellation/resume tests |
-| Data integrity | Positive part-use and non-negative stock constraints; row-locked stock decrement and separate usage records in a transaction | Insufficient stock and repeated-use tests; PostgreSQL race test is configured but not locally run |
-| Auditability | Operational mutations write actor-attributed audit events; audit read is role-restricted | Cancellation and resume audit tests; viewer is denied audit endpoint |
-| Configuration | Production mode rejects built-in development JWT secret; CORS origins are explicitly configured | Config review; production environment requires live verification |
-| Security automation | CodeQL for Python and JavaScript/TypeScript, pip-audit and Gitleaks workflows | Workflows committed; results need hosted completion and finding triage |
+| Authentication | Argon2id password hashing; short-lived HS256 JWTs; issuer and expiry validation; database lookup on authenticated requests; inactive users rejected | Local login, wrong-password, missing-token and invalid-token tests |
+| Function-level authorization (API5) | ADMIN, DISPATCHER, TECHNICIAN and VIEWER role boundaries | Local viewer denial and role-scoped access tests |
+| Object-level authorization (API1) | Technician work-order reads and mutations are scoped to assigned technician; missing technician profile denied | Local cross-technician and orphan-identity regression tests |
+| Workflow integrity | Schedule overlap checks, technician-row dispatch lock, work-order row locks for lifecycle and parts transitions, checklist completion requirement, explicit resume and expected-version checks | Hosted PostgreSQL dispatch race test; local workflow and stale-write tests |
+| Data integrity | Positive part-use and non-negative stock constraints; row-locked stock decrement and separate usage records in a transaction | Hosted PostgreSQL parts race test; local insufficient-stock and repeated-use tests |
+| Auditability | Operational mutations write actor-attributed audit events; audit read is role-restricted | Local cancellation/resume audit tests; viewer is denied audit endpoint |
+| Configuration | Production mode rejects built-in development JWT secret; CORS origins are explicitly configured | Source review; deployment configuration still requires live review |
+| Security automation | CodeQL for Python and JavaScript/TypeScript, pip-audit and Gitleaks | [Main-branch security run 52081260323](https://github.com/ayenitestimony20-debug/Field-service-operations-/actions/runs/52081260323) passed all four jobs |
 
 ## OWASP API Top 10 disposition
 
@@ -30,11 +30,10 @@ This is a project-level control review, not a penetration-test report or a claim
 
 ## Residual risks and release gates
 
-1. Complete hosted CodeQL, dependency-audit and secret-scan runs; inspect and triage any findings.
-2. Run the PostgreSQL race tests for dispatch and concurrent parts use. SQLite is not evidence of PostgreSQL row-locking behaviour.
+1. Keep dependency update branches aligned with main and rerun CI after any future dependency merge.
+2. Run authorised authenticated DAST and manual API verification with documented scope and remediation.
 3. Add login throttling, MFA/recovery and a reviewed browser session design.
-4. Run authorised authenticated DAST and manual API verification with documented scope and remediation.
-5. Review proxy/TLS headers, backups, audit retention, monitoring and secrets rotation before public production use.
+4. Review proxy/TLS headers, backups, audit retention, monitoring and secrets rotation before public production use.
 
 ## 27 December regression additions
 
@@ -42,8 +41,8 @@ The customer list is scoped for technicians to customers with work orders assign
 
 A technician user with technician_id NULL previously matched unassigned work orders where the order technician_id was also NULL. A shared guard now denies technician identities without a linked technician profile and checks ownership before technician work-order operations. Tests cover customer/work-order listing, detail, start, checklist, parts use, block and complete.
 
-Blocked work can be resumed by an assigned technician and resume is audited. Repeated parts use produces separate usage records. The PostgreSQL parts race test requires exactly one success and one 409 conflict for simultaneous requests that together exceed stock; it asserts final stock remains non-negative.
+Blocked work can be resumed by an assigned technician and resume is audited. Repeated parts use produces separate usage records. The hosted PostgreSQL parts race test requires exactly one success and one 409 conflict for simultaneous requests that together exceed stock; it asserts final stock remains non-negative.
 
-OWASP references: https://asvs.owasp.org/ and https://api-security.owasp.org/editions/2023/en/0x11-t10/.
+OWASP references: https://asvs.owasp.org/ and https://api-security.owasp.org/editions/2023/en/0x11/.
 
 No independent penetration test, formal compliance assessment or security certification is claimed.
