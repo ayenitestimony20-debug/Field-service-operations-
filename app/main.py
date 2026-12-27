@@ -179,6 +179,9 @@ def dispatch_work_order(work_order_id: int, data: DispatchIn, db: Session = Depe
     if row is None: raise HTTPException(404, 'Work order not found')
     if row.status in (WorkStatus.COMPLETED, WorkStatus.CANCELLED, WorkStatus.IN_PROGRESS, WorkStatus.BLOCKED): raise HTTPException(409, 'Work order cannot be dispatched in its current state')
     if row.version != data.expected_version: raise HTTPException(409, 'Work order was changed; refresh before dispatching')
+    if row.status in (WorkStatus.COMPLETED, WorkStatus.CANCELLED, WorkStatus.IN_PROGRESS, WorkStatus.BLOCKED): raise HTTPException(409, 'Work order cannot be dispatched in its current state')
+    missing = sorted(set(row.required_skills) - set(tech.skills))
+    if missing: raise HTTPException(422, f'Technician lacks required skills: {\", \".join(missing)}')
     overlap = db.scalar(select(WorkOrder.id).where(
         WorkOrder.technician_id == tech.id, WorkOrder.id != row.id,
         WorkOrder.status.in_([WorkStatus.SCHEDULED, WorkStatus.IN_PROGRESS, WorkStatus.BLOCKED]),
