@@ -8,7 +8,7 @@ A field-service management platform for customer assets, service work orders, te
 - Argon2id password hashing and short-lived signed JWT access tokens.
 - Explicit role authorization for administrators, dispatchers, technicians and read-only users.
 - Customer, asset and technician records.
-- Required-skill matching recommendations for technicians.
+- Required-skill matching recommendations and a dispatch-time required-skill gate.
 - Conflict-aware dispatch with technician-row locking in PostgreSQL, overlap detection and optimistic work-order version checks.
 - Work-order lifecycle: requested → scheduled → in progress ↔ blocked → completed, with explicit resume and audited cancellation.
 - Required checklist enforcement before completion.
@@ -44,7 +44,7 @@ Open `http://127.0.0.1:8000` for the console and `/docs` for OpenAPI. The FastAP
 ## Security controls and limitations
 
 - Public self-registration is absent. Create the first administrator using the CLI bootstrap command; provision other accounts through a trusted operator process.
-- Technician account without a linked technician profile is explicitly denied. Technicians can read customer records only when those customers have work assigned to them, and can view only their own technician profile.
+- Technician accounts without a linked technician profile are explicitly denied. Technicians can read customer records only when those customers have work assigned to them, and can view only their own technician profile.
 - Administrators and dispatchers manage the technician directory. Viewers cannot enumerate staff profiles.
 - Work-order actions enforce technician assignment; row locks serialize mutable workflow state, and optimistic versions reject stale completion/dispatch writes.
 - PostgreSQL dispatch locks a technician row before checking schedule overlap. Parts use locks both the work order and part row before stock deduction.
@@ -56,15 +56,15 @@ Open `http://127.0.0.1:8000` for the console and `/docs` for OpenAPI. The FastAP
 
 ## Verification
 
-Current local evidence (27 December 2026):
+Verification evidence recorded 27 December 2026:
 
-- **21 SQLite workflow and authorization tests pass.**
-- **Two PostgreSQL-only concurrency tests are skipped locally.** Hosted CI enables them against PostgreSQL 18: one tests concurrent dispatch serialization; the other tests simultaneous stock consumption and asserts the stock cannot become negative.
-- Fresh SQLite migration, Python compilation and browser JavaScript syntax checks pass locally.
-- GitHub Actions, CodeQL, pip-audit, Gitleaks and Docker checks are configured. Their latest hosted runs are pending/under investigation; configuration itself is not evidence of a clean scan or passing pipeline.
-- No production API deployment, load test or independent penetration test is claimed.
+- **21 local SQLite workflow and authorization tests pass.**
+- **Hosted PostgreSQL 18 CI passed** on the dependency-update branch for `email-validator==2.4.0`: fresh migration, Python compilation, the workflow/authorization suite, both PostgreSQL concurrency tests, dashboard JavaScript syntax and Docker image build all completed successfully. [CI run](https://github.com/ayenitestimony20-debug/Field-service-operations-/actions/runs/52081510178)
+- **Main-branch security workflow passed** CodeQL for Python and JavaScript/TypeScript, `pip-audit` and Gitleaks on the patched dependency set. [Security run](https://github.com/ayenitestimony20-debug/Field-service-operations-/actions/runs/52081260323)
+- The main-branch CI run on the same dependency-update commit failed at GitHub runner setup before any project command executed; the complete hosted CI pass above covers the newer `email-validator` dependency branch.
+- Fresh SQLite migration, Python compilation and browser JavaScript syntax checks also pass locally.
 
-SQLite tests do not prove PostgreSQL locking correctness. The hosted race tests must complete successfully before those controls are described as verified.
+SQLite tests do not prove PostgreSQL locking correctness; the separate PostgreSQL race tests are the evidence for the two concurrency paths. No production API deployment, load test or independent penetration test is claimed.
 
 ## Project documentation
 
