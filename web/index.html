@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Field Service Operations work-order and dispatch console">
+  <title>Field Service Operations</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar"><div><span class="eyebrow">OPERATIONS CONSOLE</span><h1>Field Service</h1></div><div id="session" class="session">Not signed in</div></header>
+  <main>
+    <section id="login-panel" class="panel login-panel"><div><span class="eyebrow">SECURE ACCESS</span><h2>Sign in</h2><p>Use an administrator, dispatcher or technician account.</p></div><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button><p id="login-error" class="error" role="alert"></p></form></section>
+    <section id="app-panel" hidden>
+      <div class="toolbar"><div><span class="eyebrow">SERVICE OVERVIEW</span><h2>Work orders</h2></div><div class="toolbar-actions"><select id="status-filter" aria-label="Filter by status"><option value="">All statuses</option><option>REQUESTED</option><option>SCHEDULED</option><option>IN_PROGRESS</option><option>BLOCKED</option><option>COMPLETED</option><option>CANCELLED</option></select><button class="secondary" id="refresh">Refresh</button><button class="secondary" id="logout">Sign out</button></div></div>
+      <div class="stats"><article><span>Open</span><strong id="open-count">0</strong></article><article><span>Scheduled</span><strong id="scheduled-count">0</strong></article><article><span>In progress</span><strong id="progress-count">0</strong></article><article><span>Completed</span><strong id="completed-count">0</strong></article></div>
+      <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Work order</th><th>Priority</th><th>Status</th><th>Technician</th><th>Schedule</th><th>Action</th></tr></thead><tbody id="orders"></tbody></table></div>
+      <p id="message" class="message" role="status"></p>
+    </section>
+  </main>
+  <dialog id="detail-dialog"><div class="dialog-head"><div><span class="eyebrow">WORK ORDER</span><h2 id="detail-title">Details</h2></div><button class="icon-button" id="close-dialog" aria-label="Close">×</button></div><div id="detail-body"></div></dialog>
+  <script src="/app.js" defer></script>
+</body></html>
